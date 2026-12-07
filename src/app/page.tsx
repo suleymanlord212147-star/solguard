@@ -5,6 +5,7 @@ import { ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import DcaSimulatorPanel from "@/components/DcaSimulatorPanel";
 import TokenSafetyPanel from "@/components/TokenSafetyPanel";
 import WalletScannerPanel from "@/components/WalletScannerPanel";
+import WelcomeTourModal from "@/components/WelcomeTourModal";
 
 type ActiveTab = "token" | "wallet" | "dca";
 
@@ -96,6 +97,7 @@ export default function HomePage() {
             >
               <TrendingUp className="h-4 w-4" /> DCA Simulator
             </button>
+            <WelcomeTourModal onJumpTab={switchTab} />
           </nav>
         </div>
       </header>
