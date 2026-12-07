@@ -116,7 +116,7 @@ function Sparkline({ data }: { data: number[] }) {
 }
 
 export default function TokenSafetyPanel() {
-  const [mintInput, setMintInput] = useState(PRESETS[0].mint);
+  const [mintInput, setMintInput] = useState(`${PRESETS[0].symbol} (${PRESETS[0].name})`);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<TokenApiResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,9 +130,28 @@ export default function TokenSafetyPanel() {
   >([]);
   const [copiedState, setCopiedState] = useState<"link" | "report" | null>(null);
 
-  async function runCheck(targetMint: string, updateUrl = true) {
-    const clean = targetMint.trim();
+  function resolveMintInput(raw: string): string {
+    const clean = raw.trim();
+    const matchedPreset = PRESETS.find(
+      (p) =>
+        `${p.symbol} (${p.name})`.toLowerCase() === clean.toLowerCase() ||
+        p.symbol.toLowerCase() === clean.toLowerCase()
+    );
+    if (matchedPreset) return matchedPreset.mint;
+    const matchedTrending = trending.find(
+      (t) =>
+        `${t.symbol} (${t.name})`.toLowerCase() === clean.toLowerCase() ||
+        t.symbol.toLowerCase() === clean.toLowerCase()
+    );
+    return matchedTrending ? matchedTrending.mint : clean;
+  }
+
+  async function runCheck(targetMintOrLabel: string, updateUrl = true, displayLabel?: string) {
+    const clean = resolveMintInput(targetMintOrLabel);
     if (!clean) return;
+    if (displayLabel) {
+      setMintInput(displayLabel);
+    }
     setLoading(true);
     setError(null);
     if (updateUrl && typeof window !== "undefined") {
@@ -162,9 +181,14 @@ export default function TokenSafetyPanel() {
     const params =
       typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
     const urlMint = params?.get("mint")?.trim();
-    const initialMint = urlMint || PRESETS[0].mint;
-    setMintInput(initialMint);
-    runCheck(initialMint, false);
+    const presetForUrl = urlMint ? PRESETS.find((p) => p.mint === urlMint) : PRESETS[0];
+    if (presetForUrl) {
+      setMintInput(`${presetForUrl.symbol} (${presetForUrl.name})`);
+      runCheck(presetForUrl.mint, false);
+    } else if (urlMint) {
+      setMintInput(urlMint);
+      runCheck(urlMint, false);
+    }
 
     fetch("/api/trending")
       .then((r) => r.json())
@@ -174,6 +198,7 @@ export default function TokenSafetyPanel() {
         }
       })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function copyShareLink() {
@@ -254,23 +279,24 @@ export default function TokenSafetyPanel() {
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="text-xs text-slate-500">Quick try:</span>
-          {PRESETS.map((p) => (
-            <button
-              key={p.mint}
-              type="button"
-              onClick={() => {
-                setMintInput(p.mint);
-                runCheck(p.mint);
-              }}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                mintInput === p.mint
-                  ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
-                  : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white"
-              }`}
-            >
-              {p.symbol} · {p.name}
-            </button>
-          ))}
+          {PRESETS.map((p) => {
+            const label = `${p.symbol} (${p.name})`;
+            const isActive = mintInput === label || data?.mint === p.mint;
+            return (
+              <button
+                key={p.mint}
+                type="button"
+                onClick={() => runCheck(p.mint, true, label)}
+                className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                  isActive
+                    ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
+                    : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white"
+                }`}
+              >
+                {p.symbol} · {p.name}
+              </button>
+            );
+          })}
         </div>
 
         {trending.length > 0 && (
@@ -282,10 +308,7 @@ export default function TokenSafetyPanel() {
               <button
                 key={t.mint}
                 type="button"
-                onClick={() => {
-                  setMintInput(t.mint);
-                  runCheck(t.mint);
-                }}
+                onClick={() => runCheck(t.mint, true, `${t.symbol} (${t.name})`)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400/50 hover:text-white"
               >
                 <span className="font-semibold">{t.symbol}</span>
