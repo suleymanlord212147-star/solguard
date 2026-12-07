@@ -28,12 +28,17 @@ export default function HomePage() {
     } catch {
       // Ignore storage errors
     }
-    fetch("/api/trending")
-      .then((r) => r.json())
-      .then((d: { solPriceUsd?: number | null }) => {
-        if (typeof d.solPriceUsd === "number") setSolPrice(d.solPriceUsd);
-      })
-      .catch(() => {});
+    const loadPulse = () => {
+      fetch("/api/trending")
+        .then((r) => r.json())
+        .then((d: { solPriceUsd?: number | null }) => {
+          if (typeof d.solPriceUsd === "number") setSolPrice(d.solPriceUsd);
+        })
+        .catch(() => {});
+    };
+    loadPulse();
+    const timer = setInterval(loadPulse, 30_000);
+    return () => clearInterval(timer);
   }, []);
 
   function closeTour() {
@@ -73,8 +78,9 @@ export default function HomePage() {
                   Solana Consumer Companion
                 </span>
                 {solPrice !== null && (
-                  <span className="hidden rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-200 sm:inline-block">
-                    SOL ${solPrice.toFixed(2)}
+                  <span className="hidden items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-slate-200 sm:inline-flex">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    SOL ${solPrice.toFixed(2)} · Live
                   </span>
                 )}
               </div>

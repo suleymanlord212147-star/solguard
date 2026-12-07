@@ -8,11 +8,11 @@ import {
   Copy,
   ExternalLink,
   Flame,
+  RefreshCw,
   Search,
   Share2,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 
@@ -190,14 +190,35 @@ export default function TokenSafetyPanel() {
       runCheck(urlMint, false);
     }
 
-    fetch("/api/trending")
-      .then((r) => r.json())
-      .then((json: { trending?: typeof trending }) => {
-        if (Array.isArray(json.trending)) {
-          setTrending(json.trending);
+    const loadTrending = () => {
+      fetch("/api/trending")
+        .then((r) => r.json())
+        .then((json: { trending?: typeof trending }) => {
+          if (Array.isArray(json.trending)) {
+            setTrending(json.trending);
+          }
+        })
+        .catch(() => {});
+    };
+    loadTrending();
+
+    const interval = setInterval(() => {
+      loadTrending();
+      setMintInput((curr) => {
+        const clean = resolveMintInput(curr);
+        if (clean) {
+          fetch(`/api/token?mint=${encodeURIComponent(clean)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json: TokenApiResponse | null) => {
+              if (json && !json.error) setData(json);
+            })
+            .catch(() => {});
         }
-      })
-      .catch(() => {});
+        return curr;
+      });
+    }, 30_000);
+
+    return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -246,9 +267,21 @@ export default function TokenSafetyPanel() {
               Paste any Solana token mint address to inspect Mint/Freeze authority, DEX liquidity, and CoinGecko market health.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-            <Sparkles className="h-3.5 w-3.5" /> Live Solana RPC + CoinGecko
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+              Auto-Refresh 30s
+            </span>
+            <button
+              type="button"
+              onClick={() => runCheck(mintInput, false)}
+              disabled={loading}
+              title="Refresh live data now"
+              className="inline-flex items-center gap-1 rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-300 transition hover:border-emerald-500/40 hover:text-white disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> Refresh
+            </button>
+          </div>
         </div>
 
         <form

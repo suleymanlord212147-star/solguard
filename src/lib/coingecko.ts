@@ -28,7 +28,7 @@ function getCoinGeckoConfig(): {
   };
 }
 
-export async function fetchCoinGecko<T>(path: string, ttlMs = 60_000): Promise<T> {
+export async function fetchCoinGecko<T>(path: string, ttlMs = 20_000): Promise<T> {
   const cacheKey = `cg:${path}`;
   const cached = getCached<T>(cacheKey);
   if (cached) return cached;
@@ -60,7 +60,7 @@ export async function fetchCoinGecko<T>(path: string, ttlMs = 60_000): Promise<T
   return data;
 }
 
-export async function fetchGeckoTerminal<T>(path: string, ttlMs = 60_000): Promise<T> {
+export async function fetchGeckoTerminal<T>(path: string, ttlMs = 20_000): Promise<T> {
   const cacheKey = `gt:${path}`;
   const cached = getCached<T>(cacheKey);
   if (cached) return cached;
@@ -133,7 +133,7 @@ export async function getSolanaTokenOnchainMarket(mintAddress: string): Promise<
   try {
     const res = await fetchGeckoTerminal<GtTokenResponse>(
       `/networks/solana/tokens/${encodeURIComponent(mintAddress)}?include=top_pools`,
-      60_000
+      20_000
     );
     const attr = res.data?.attributes;
     if (!attr) return null;
@@ -211,7 +211,7 @@ export async function getSolUsdPrice(): Promise<number | null> {
   try {
     const data = await fetchCoinGecko<{ solana?: { usd?: number } }>(
       "/simple/price?ids=solana&vs_currencies=usd",
-      45_000
+      20_000
     );
     return typeof data.solana?.usd === "number" ? data.solana.usd : null;
   } catch {
