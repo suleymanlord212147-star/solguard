@@ -1,0 +1,508 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Flame,
+  Search,
+  Share2,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
+
+interface TokenPreset {
+  symbol: string;
+  name: string;
+  mint: string;
+}
+
+const PRESETS: TokenPreset[] = [
+  { symbol: "JUP", name: "Jupiter", mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" },
+  { symbol: "BONK", name: "Bonk", mint: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
+  { symbol: "WIF", name: "dogwifhat", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
+  { symbol: "PYTH", name: "Pyth Network", mint: "HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3" },
+  { symbol: "USDC", name: "USD Coin", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" },
+];
+
+interface TokenApiResponse {
+  mint: string;
+  onchain: {
+    mintAddress: string;
+    isValidMint: boolean;
+    program: string;
+    mintAuthority: string | null;
+    freezeAuthority: string | null;
+    supplyFormatted: number | null;
+    decimals: number | null;
+  };
+  market: {
+    name: string;
+    symbol: string;
+    imageUrl: string | null;
+    priceUsd: number | null;
+    priceChange24h: number | null;
+    volume24hUsd: number | null;
+    fdvUsd: number | null;
+    marketCapUsd: number | null;
+    reserveUsd: number | null;
+    topPoolName: string | null;
+    topPoolDex: string | null;
+    poolCreatedAt: string | null;
+    coingeckoCoinId: string | null;
+  } | null;
+  sparkline7d: number[];
+  safety: {
+    score: number;
+    riskLevel: "low" | "caution" | "high";
+    verdictTitle: string;
+    verdictSummary: string;
+    checks: Array<{
+      id: string;
+      label: string;
+      status: "pass" | "warn" | "fail";
+      plainEnglish: string;
+    }>;
+  };
+  error?: string;
+}
+
+function formatUsd(val: number | null | undefined): string {
+  if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+  if (val >= 1_000_000_000) return `$${(val / 1_000_000_000).toFixed(2)}B`;
+  if (val >= 1_000_000) return `$${(val / 1_000_000).toFixed(2)}M`;
+  if (val >= 1_000) return `$${(val / 1_000).toFixed(1)}K`;
+  if (val >= 1) return `$${val.toFixed(2)}`;
+  return `$${val.toFixed(6)}`;
+}
+
+function Sparkline({ data }: { data: number[] }) {
+  if (data.length < 2) return null;
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const range = max - min || 1;
+  const width = 220;
+  const height = 56;
+
+  const pts = data
+    .map((val, idx) => {
+      const x = (idx / (data.length - 1)) * width;
+      const y = height - ((val - min) / range) * (height - 8) - 4;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  const isUp = data[data.length - 1] >= data[0];
+  const stroke = isUp ? "#34d399" : "#fb7185";
+
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-14 w-full overflow-visible">
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={pts}
+      />
+    </svg>
+  );
+}
+
+export default function TokenSafetyPanel() {
+  const [mintInput, setMintInput] = useState(PRESETS[0].mint);
+  const [loading, setLoading] = useState(false);
+  const [data, setData] = useState<TokenApiResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [trending, setTrending] = useState<
+    Array<{
+      mint: string;
+      symbol: string;
+      name: string;
+      change24h: number | null;
+    }>
+  >([]);
+  const [copiedState, setCopiedState] = useState<"link" | "report" | null>(null);
+
+  async function runCheck(targetMint: string, updateUrl = true) {
+    const clean = targetMint.trim();
+    if (!clean) return;
+    setLoading(true);
+    setError(null);
+    if (updateUrl && typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", "token");
+      url.searchParams.set("mint", clean);
+      window.history.replaceState({}, "", url.toString());
+    }
+    try {
+      const res = await fetch(`/api/token?mint=${encodeURIComponent(clean)}`);
+      const json = (await res.json()) as TokenApiResponse;
+      if (!res.ok) {
+        setError(json.error || "Unable to analyze this token.");
+        setData(null);
+      } else {
+        setData(json);
+      }
+    } catch {
+      setError("Network error while contacting Solana RPC / CoinGecko.");
+      setData(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    const params =
+      typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const urlMint = params?.get("mint")?.trim();
+    const initialMint = urlMint || PRESETS[0].mint;
+    setMintInput(initialMint);
+    runCheck(initialMint, false);
+
+    fetch("/api/trending")
+      .then((r) => r.json())
+      .then((json: { trending?: typeof trending }) => {
+        if (Array.isArray(json.trending)) {
+          setTrending(json.trending);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  function copyShareLink() {
+    if (!data || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "token");
+    url.searchParams.set("mint", data.mint);
+    navigator.clipboard.writeText(url.toString());
+    setCopiedState("link");
+    setTimeout(() => setCopiedState(null), 2000);
+  }
+
+  function copySafetyReport() {
+    if (!data || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", "token");
+    url.searchParams.set("mint", data.mint);
+    const summary = [
+      `SolGuard Token Safety Report: ${data.market?.name || "Solana Token"} (${data.market?.symbol || "SPL"})`,
+      `Score: ${data.safety.score}/100 — ${data.safety.verdictTitle}`,
+      `Price: ${formatUsd(data.market?.priceUsd)} | Liquidity: ${formatUsd(data.market?.reserveUsd)} | 24h Vol: ${formatUsd(data.market?.volume24hUsd)}`,
+      `Mint Authority: ${data.onchain.mintAuthority ? "Active" : "Revoked"} | Freeze Authority: ${data.onchain.freezeAuthority ? "Active" : "Disabled"}`,
+      `Inspect live: ${url.toString()}`,
+    ].join("\n");
+    navigator.clipboard.writeText(summary);
+    setCopiedState("report");
+    setTimeout(() => setCopiedState(null), 2000);
+  }
+
+  const riskBadgeStyle =
+    data?.safety.riskLevel === "low"
+      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+      : data?.safety.riskLevel === "caution"
+      ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+      : "border-rose-500/40 bg-rose-500/10 text-rose-300";
+
+  return (
+    <div className="space-y-6">
+      {/* Search & Presets */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Plain-English Solana Token Check</h2>
+            <p className="text-sm text-slate-400">
+              Paste any Solana token mint address to inspect Mint/Freeze authority, DEX liquidity, and CoinGecko market health.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+            <Sparkles className="h-3.5 w-3.5" /> Live Solana RPC + CoinGecko
+          </span>
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            runCheck(mintInput);
+          }}
+          className="flex flex-col gap-3 sm:flex-row"
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={mintInput}
+              onChange={(e) => setMintInput(e.target.value)}
+              placeholder="Paste Solana token mint address (e.g. JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN)"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950/90 py-3 pl-10 pr-4 text-sm text-slate-100 placeholder-slate-500 outline-none transition focus:border-emerald-400"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? "Scanning..." : "Check Safety"}
+          </button>
+        </form>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-slate-500">Quick try:</span>
+          {PRESETS.map((p) => (
+            <button
+              key={p.mint}
+              type="button"
+              onClick={() => {
+                setMintInput(p.mint);
+                runCheck(p.mint);
+              }}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                mintInput === p.mint
+                  ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
+                  : "border-slate-800 bg-slate-950 text-slate-300 hover:border-slate-700 hover:text-white"
+              }`}
+            >
+              {p.symbol} · {p.name}
+            </button>
+          ))}
+        </div>
+
+        {trending.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-3">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-300">
+              <Flame className="h-3.5 w-3.5" /> Trending on Solana (GeckoTerminal):
+            </span>
+            {trending.map((t) => (
+              <button
+                key={t.mint}
+                type="button"
+                onClick={() => {
+                  setMintInput(t.mint);
+                  runCheck(t.mint);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-1 text-xs text-slate-200 transition hover:border-amber-400/50 hover:text-white"
+              >
+                <span className="font-semibold">{t.symbol}</span>
+                {t.change24h !== null && (
+                  <span className={t.change24h >= 0 ? "text-emerald-400" : "text-rose-400"}>
+                    {t.change24h >= 0 ? "+" : ""}
+                    {t.change24h.toFixed(1)}%
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {data && (
+        <div className="grid gap-6 lg:grid-cols-3">
+          {/* Left: Score & Market Overview */}
+          <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {data.market?.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={data.market.imageUrl}
+                    alt={data.market.symbol}
+                    className="h-11 w-11 rounded-full border border-slate-700 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-sm font-bold text-slate-200">
+                    {data.market?.symbol?.slice(0, 3) || "SPL"}
+                  </div>
+                )}
+                <div>
+                  <h3 className="text-lg font-bold text-white">
+                    {data.market?.name || "Solana Token"}{" "}
+                    <span className="text-sm font-normal text-slate-400">
+                      {data.market?.symbol || ""}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-400">{data.onchain.program}</p>
+                </div>
+              </div>
+
+              <div className={`rounded-xl border px-3 py-1.5 text-center ${riskBadgeStyle}`}>
+                <div className="text-xl font-bold leading-none">{data.safety.score}</div>
+                <div className="mt-0.5 text-[10px] uppercase tracking-wider">/ 100</div>
+              </div>
+            </div>
+
+            <div className={`rounded-xl border p-3.5 ${riskBadgeStyle}`}>
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                {data.safety.riskLevel === "low" ? (
+                  <ShieldCheck className="h-4 w-4" />
+                ) : (
+                  <ShieldAlert className="h-4 w-4" />
+                )}
+                {data.safety.verdictTitle}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed opacity-90">{data.safety.verdictSummary}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div className="text-xs text-slate-400">Live Price</div>
+                <div className="mt-1 font-semibold text-white">{formatUsd(data.market?.priceUsd)}</div>
+                {data.market?.priceChange24h !== null && data.market?.priceChange24h !== undefined && (
+                  <div
+                    className={`mt-0.5 text-xs ${
+                      data.market.priceChange24h >= 0 ? "text-emerald-400" : "text-rose-400"
+                    }`}
+                  >
+                    {data.market.priceChange24h >= 0 ? "+" : ""}
+                    {data.market.priceChange24h.toFixed(2)}% (24h)
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div className="text-xs text-slate-400">DEX Liquidity</div>
+                <div className="mt-1 font-semibold text-white">{formatUsd(data.market?.reserveUsd)}</div>
+                <div className="mt-0.5 truncate text-xs text-slate-400">
+                  {data.market?.topPoolDex || "Solana DEX"}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div className="text-xs text-slate-400">24h Volume</div>
+                <div className="mt-1 font-semibold text-white">{formatUsd(data.market?.volume24hUsd)}</div>
+              </div>
+
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div className="text-xs text-slate-400">Market Cap / FDV</div>
+                <div className="mt-1 font-semibold text-white">
+                  {formatUsd(data.market?.marketCapUsd ?? data.market?.fdvUsd)}
+                </div>
+              </div>
+            </div>
+
+            {data.sparkline7d.length > 1 && (
+              <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
+                  <span>7-Day Price Trend</span>
+                  <span>CoinGecko</span>
+                </div>
+                <Sparkline data={data.sparkline7d} />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={copySafetyReport}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 py-2 text-xs font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+              >
+                {copiedState === "report" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" /> Copied Report
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" /> Copy Report
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={copyShareLink}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+              >
+                {copiedState === "link" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-400" /> Link Copied
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-3.5 w-3.5" /> Share Link
+                  </>
+                )}
+              </button>
+            </div>
+
+            <a
+              href={`https://solscan.io/token/${data.mint}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+            >
+              Verify on Solscan <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+
+            <details className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-300">
+              <summary className="cursor-pointer font-semibold text-emerald-300">
+                New to Solana? Quick Safety Glossary
+              </summary>
+              <ul className="mt-2 space-y-1.5 text-slate-400">
+                <li>
+                  <strong className="text-slate-200">Mint Authority:</strong> Who can create more tokens. Revoked = fixed supply.
+                </li>
+                <li>
+                  <strong className="text-slate-200">Freeze Authority:</strong> Whether an admin can lock transfers in wallets.
+                </li>
+                <li>
+                  <strong className="text-slate-200">DEX Liquidity:</strong> Money in the pool so you can actually sell without big slippage.
+                </li>
+              </ul>
+            </details>
+          </div>
+
+          {/* Right: Plain-English Breakdown */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 lg:col-span-2">
+            <h3 className="text-base font-semibold text-white">What This Means For You</h3>
+            <p className="mt-1 text-xs text-slate-400">
+              Every technical Solana & liquidity check translated into plain language.
+            </p>
+
+            <div className="mt-4 space-y-3">
+              {data.safety.checks.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+                >
+                  {item.status === "pass" ? (
+                    <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
+                  ) : item.status === "warn" ? (
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                  ) : (
+                    <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+                  )}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-white">{item.label}</span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                          item.status === "pass"
+                            ? "bg-emerald-500/15 text-emerald-300"
+                            : item.status === "warn"
+                            ? "bg-amber-500/15 text-amber-300"
+                            : "bg-rose-500/15 text-rose-300"
+                        }`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-300">{item.plainEnglish}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
