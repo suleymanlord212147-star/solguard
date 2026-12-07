@@ -213,7 +213,7 @@ export default function TokenSafetyPanel() {
   return (
     <div className="space-y-6">
       {/* Search & Presets */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
+      <div id="tour-target-token" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-white">Plain-English Solana Token Check</h2>

@@ -99,7 +99,7 @@ export default function WalletScannerPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
+      <div id="tour-target-wallet" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-white">Read-Only Wallet Health & Spam Detector</h2>

@@ -5,20 +5,28 @@ import { ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import DcaSimulatorPanel from "@/components/DcaSimulatorPanel";
 import TokenSafetyPanel from "@/components/TokenSafetyPanel";
 import WalletScannerPanel from "@/components/WalletScannerPanel";
-import WelcomeTourModal from "@/components/WelcomeTourModal";
+import WelcomeTourModal, { TOUR_STORAGE_KEY, TourTriggerButton } from "@/components/WelcomeTourModal";
 
 type ActiveTab = "token" | "wallet" | "dca";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("token");
   const [solPrice, setSolPrice] = useState<number | null>(null);
-  const [tourHighlightTab, setTourHighlightTab] = useState<ActiveTab | null>(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tab = new URLSearchParams(window.location.search).get("tab");
     if (tab === "token" || tab === "wallet" || tab === "dca") {
       setActiveTab(tab);
+    }
+    try {
+      if (!window.localStorage.getItem(TOUR_STORAGE_KEY)) {
+        setTourOpen(true);
+      }
+    } catch {
+      // Ignore storage errors
     }
     fetch("/api/trending")
       .then((r) => r.json())
@@ -27,6 +35,18 @@ export default function HomePage() {
       })
       .catch(() => {});
   }, []);
+
+  function closeTour() {
+    setTourOpen(false);
+    setTourStep(0);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(TOUR_STORAGE_KEY, "1");
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
 
   function switchTab(tab: ActiveTab) {
     setActiveTab(tab);
@@ -72,7 +92,7 @@ export default function HomePage() {
                 activeTab === "token"
                   ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20"
                   : "border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
-              } ${tourHighlightTab === "token" ? "ring-2 ring-emerald-300 ring-offset-2 ring-offset-[#0a101d]" : ""}`}
+              }`}
             >
               <ShieldCheck className="h-4 w-4" /> Token Check
             </button>
@@ -83,7 +103,7 @@ export default function HomePage() {
                 activeTab === "wallet"
                   ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20"
                   : "border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
-              } ${tourHighlightTab === "wallet" ? "ring-2 ring-teal-300 ring-offset-2 ring-offset-[#0a101d]" : ""}`}
+              }`}
             >
               <Wallet className="h-4 w-4" /> Wallet Health
             </button>
@@ -94,13 +114,16 @@ export default function HomePage() {
                 activeTab === "dca"
                   ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20"
                   : "border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
-              } ${tourHighlightTab === "dca" ? "ring-2 ring-purple-300 ring-offset-2 ring-offset-[#0a101d]" : ""}`}
+              }`}
             >
               <TrendingUp className="h-4 w-4" /> DCA Simulator
             </button>
-            <WelcomeTourModal
-              onJumpTab={switchTab}
-              onTourStateChange={setTourHighlightTab}
+            <TourTriggerButton
+              onClick={() => {
+                setTourStep(0);
+                switchTab("token");
+                setTourOpen(true);
+              }}
             />
           </nav>
         </div>
@@ -154,24 +177,20 @@ export default function HomePage() {
           </button>
         </div>
 
-        <div
-          className={
-            tourHighlightTab === activeTab
-              ? "rounded-2xl ring-2 ring-emerald-400/80 ring-offset-4 ring-offset-[#070b14] transition-all"
-              : ""
-          }
-        >
-          {tourHighlightTab === activeTab && (
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
-              ↓ Start here — highlighted tool for Step{" "}
-              {tourHighlightTab === "token" ? "1" : tourHighlightTab === "wallet" ? "2" : "3"}
-            </div>
-          )}
-          {activeTab === "token" && <TokenSafetyPanel />}
-          {activeTab === "wallet" && <WalletScannerPanel />}
-          {activeTab === "dca" && <DcaSimulatorPanel />}
-        </div>
+        {activeTab === "token" && <TokenSafetyPanel />}
+        {activeTab === "wallet" && <WalletScannerPanel />}
+        {activeTab === "dca" && <DcaSimulatorPanel />}
       </main>
+
+      <WelcomeTourModal
+        open={tourOpen}
+        step={tourStep}
+        onClose={closeTour}
+        onStepChange={(nextStep, tab) => {
+          setTourStep(nextStep);
+          switchTab(tab);
+        }}
+      />
 
       {/* Attribution Footer per CoinGecko Brand Guidelines */}
       <footer className="mt-12 border-t border-slate-800/80 bg-[#0a101d]/70 py-6">

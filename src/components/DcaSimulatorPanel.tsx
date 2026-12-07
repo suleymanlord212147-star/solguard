@@ -108,7 +108,7 @@ export default function DcaSimulatorPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
+      <div id="tour-target-dca" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
         <div className="mb-4">
           <h2 className="text-lg font-semibold text-white">Beginner DCA Simulator (Real CoinGecko History)</h2>
           <p className="text-sm text-slate-400">
