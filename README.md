@@ -94,3 +94,13 @@ Open [http://localhost:3000](http://localhost:3000).
 
 - Market & historical data: [Powered by CoinGecko API](https://www.coingecko.com/en/api)
 - On-chain DEX pool data: [On-chain data provided by GeckoTerminal](https://www.geckoterminal.com)
+
+
+---
+
+## Latest Suite Upgrades (CoinGecko × Solana Intelligence Suite)
+- **5-Axis SVG Safety Radar & Score Breakdown:** Interactive SVG radar visualization across Authority, Liquidity, Volume, Stability, and Overall Health, paired with animated circular safety gauges.
+- **Trade Impact Guard:** Real-time AMM slippage & price impact estimator for `$500`, `$5,000`, and `$50,000` trade sizes against live DEX pool reserves.
+- **Head-to-Head Compare Mode (`Compare` tab):** Side-by-side live comparison of two Solana tokens across on-chain authorities, liquidity, volume, and safety score.
+- **Persistent Watchlist & Security Exports:** Browser-persisted watchlist (`localStorage`), one-click `.txt` Safety Certificate download, and copyable Markdown security badge.
+- **Cross-App Suite Links:** Seamless 1-click navigation to [SolPulse](https://solpulse-beta.vercel.app/) and [GeckoScout AI](https://geckoscout.vercel.app/).

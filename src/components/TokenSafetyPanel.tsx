@@ -781,14 +781,32 @@ export default function TokenSafetyPanel() {
               </button>
             </div>
 
-            <a
-              href={`https://solscan.io/token/${data.mint}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
-            >
-              Verify on Solscan <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            <div className="grid grid-cols-3 gap-2">
+              <a
+                href={`https://solscan.io/token/${data.mint}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-950 py-2 text-[11px] font-medium text-slate-300 transition hover:border-slate-500 hover:text-white"
+              >
+                Solscan <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="https://solpulse-beta.vercel.app/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-cyan-500/30 bg-cyan-500/10 py-2 text-[11px] font-medium text-cyan-300 transition hover:bg-cyan-500/20"
+              >
+                SolPulse <ExternalLink className="h-3 w-3" />
+              </a>
+              <a
+                href="https://geckoscout.vercel.app/"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1 rounded-xl border border-violet-500/30 bg-violet-500/10 py-2 text-[11px] font-medium text-violet-300 transition hover:bg-violet-500/20"
+              >
+                GeckoScout <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
 
             <details className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs text-slate-300">
               <summary className="cursor-pointer font-semibold text-emerald-300">
