@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeftRight, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import CompareTokensPanel from "@/components/CompareTokensPanel";
 import DcaSimulatorPanel from "@/components/DcaSimulatorPanel";
 import TokenSafetyPanel from "@/components/TokenSafetyPanel";
 import WalletScannerPanel from "@/components/WalletScannerPanel";
 import WelcomeTourModal, { TOUR_STORAGE_KEY, TourTriggerButton } from "@/components/WelcomeTourModal";
 
-type ActiveTab = "token" | "wallet" | "dca";
+type ActiveTab = "token" | "compare" | "wallet" | "dca";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("token");
@@ -18,7 +19,7 @@ export default function HomePage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab === "token" || tab === "wallet" || tab === "dca") {
+    if (tab === "token" || tab === "compare" || tab === "wallet" || tab === "dca") {
       setActiveTab(tab);
     }
     try {
@@ -111,6 +112,17 @@ export default function HomePage() {
             </button>
             <button
               type="button"
+              onClick={() => switchTab("compare")}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
+                activeTab === "compare"
+                  ? "bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/20"
+                  : "border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white"
+              }`}
+            >
+              <ArrowLeftRight className="h-4 w-4" /> Compare
+            </button>
+            <button
+              type="button"
               onClick={() => switchTab("wallet")}
               className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition ${
                 activeTab === "wallet"
@@ -191,6 +203,7 @@ export default function HomePage() {
         </div>
 
         {activeTab === "token" && <TokenSafetyPanel />}
+        {activeTab === "compare" && <CompareTokensPanel />}
         {activeTab === "wallet" && <WalletScannerPanel />}
         {activeTab === "dca" && <DcaSimulatorPanel />}
       </main>
