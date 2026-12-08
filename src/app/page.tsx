@@ -63,9 +63,16 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#070b14] text-slate-100">
+    <div className="relative min-h-screen overflow-x-hidden bg-[#070b14] text-slate-100">
+      {/* Ambient Cyber Grid & Glow */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="cyber-grid-bg absolute inset-0 opacity-70" />
+        <div className="animate-float-slow absolute -left-32 -top-32 h-96 w-96 rounded-full bg-emerald-500/12 blur-[120px]" />
+        <div className="animate-float-slow absolute -right-32 top-1/3 h-96 w-96 rounded-full bg-teal-500/10 blur-[130px]" />
+      </div>
+
       {/* Top Navbar */}
-      <header className="border-b border-slate-800/80 bg-[#0a101d]/90 backdrop-blur">
+      <header className="border-b border-slate-800/80 bg-[#0a101d]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20">

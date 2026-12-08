@@ -259,7 +259,13 @@ export default function TokenSafetyPanel() {
   return (
     <div className="space-y-6">
       {/* Search & Presets */}
-      <div id="tour-target-token" className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
+      <div
+        id="tour-target-token"
+        className="glass-panel relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/75 p-5 shadow-xl backdrop-blur"
+      >
+        {loading && (
+          <div className="animate-scan-sweep pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-emerald-400/15 to-transparent" />
+        )}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-white">Plain-English Solana Token Check</h2>
@@ -364,9 +370,9 @@ export default function TokenSafetyPanel() {
       )}
 
       {data && (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="animate-fade-up grid gap-6 lg:grid-cols-3">
           {/* Left: Score & Market Overview */}
-          <div className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
+          <div className="glass-panel space-y-4 rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 {data.market?.imageUrl ? (
@@ -374,7 +380,7 @@ export default function TokenSafetyPanel() {
                   <img
                     src={data.market.imageUrl}
                     alt={data.market.symbol}
-                    className="h-11 w-11 rounded-full border border-slate-700 object-cover"
+                    className="h-11 w-11 rounded-full border border-slate-700 object-cover shadow-md shadow-emerald-500/10"
                   />
                 ) : (
                   <div className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-sm font-bold text-slate-200">
@@ -392,9 +398,40 @@ export default function TokenSafetyPanel() {
                 </div>
               </div>
 
-              <div className={`rounded-xl border px-3 py-1.5 text-center ${riskBadgeStyle}`}>
-                <div className="text-xl font-bold leading-none">{data.safety.score}</div>
-                <div className="mt-0.5 text-[10px] uppercase tracking-wider">/ 100</div>
+              {/* Animated Circular Safety Gauge */}
+              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90">
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="26"
+                    fill="none"
+                    stroke="rgba(30,41,59,0.9)"
+                    strokeWidth="5"
+                  />
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="26"
+                    fill="none"
+                    stroke={
+                      data.safety.riskLevel === "low"
+                        ? "#34d399"
+                        : data.safety.riskLevel === "caution"
+                        ? "#fbbf24"
+                        : "#fb7185"
+                    }
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeDasharray={2 * Math.PI * 26}
+                    strokeDashoffset={2 * Math.PI * 26 * (1 - Math.min(100, Math.max(0, data.safety.score)) / 100)}
+                    className="transition-all duration-700 ease-out"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-base font-bold leading-none text-white">{data.safety.score}</span>
+                  <span className="text-[9px] text-slate-400">/100</span>
+                </div>
               </div>
             </div>
 
