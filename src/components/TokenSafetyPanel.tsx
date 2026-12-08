@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   Flame,
   RefreshCw,
@@ -249,6 +250,36 @@ export default function TokenSafetyPanel() {
     setTimeout(() => setCopiedState(null), 2000);
   }
 
+  function downloadSafetyReport() {
+    if (!data || typeof window === "undefined") return;
+    const lines = [
+      `SOLGUARD TOKEN SAFETY CERTIFICATE`,
+      `Generated: ${new Date().toISOString()}`,
+      `========================================`,
+      `Token: ${data.market?.name || "Solana Token"} (${data.market?.symbol || "SPL"})`,
+      `Mint: ${data.mint}`,
+      `Safety Score: ${data.safety.score}/100 (${data.safety.verdictTitle})`,
+      `Summary: ${data.safety.verdictSummary}`,
+      ``,
+      `ON-CHAIN AUTHORITIES`,
+      `- Program: ${data.onchain.program}`,
+      `- Mint Authority: ${data.onchain.mintAuthority ? `ACTIVE (${data.onchain.mintAuthority})` : "REVOKED (Safe)"}`,
+      `- Freeze Authority: ${data.onchain.freezeAuthority ? `ACTIVE (${data.onchain.freezeAuthority})` : "DISABLED (Safe)"}`,
+      ``,
+      `MARKET METRICS (CoinGecko & GeckoTerminal)`,
+      `- Price: ${formatUsd(data.market?.priceUsd)}`,
+      `- DEX Liquidity: ${formatUsd(data.market?.reserveUsd)}`,
+      `- 24h Volume: ${formatUsd(data.market?.volume24hUsd)}`,
+      `- Market Cap / FDV: ${formatUsd(data.market?.marketCapUsd ?? data.market?.fdvUsd)}`,
+    ].join("\n");
+    const blob = new Blob([lines], { type: "text/plain;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `solguard-${(data.market?.symbol || "token").toLowerCase()}-safety.txt`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
   const riskBadgeStyle =
     data?.safety.riskLevel === "low"
       ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
@@ -447,6 +478,54 @@ export default function TokenSafetyPanel() {
               <p className="mt-1 text-xs leading-relaxed opacity-90">{data.safety.verdictSummary}</p>
             </div>
 
+            {/* Sub-Score Risk Breakdown */}
+            <div className="space-y-2 rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Score Breakdown
+              </div>
+              {[
+                {
+                  label: "Authority Safety",
+                  pct:
+                    (data.onchain.mintAuthority ? 0 : 50) +
+                    (data.onchain.freezeAuthority ? 0 : 50),
+                },
+                {
+                  label: "Liquidity Depth",
+                  pct: Math.min(
+                    100,
+                    Math.round(((data.market?.reserveUsd || 0) / 500_000) * 100)
+                  ),
+                },
+                {
+                  label: "24h Market Activity",
+                  pct: Math.min(
+                    100,
+                    Math.round(((data.market?.volume24hUsd || 0) / 1_000_000) * 100)
+                  ),
+                },
+              ].map((item) => (
+                <div key={item.label}>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-slate-300">{item.label}</span>
+                    <span className="font-mono text-emerald-300">{item.pct}%</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className={`h-full rounded-full transition-all duration-700 ${
+                        item.pct >= 70
+                          ? "bg-emerald-400"
+                          : item.pct >= 40
+                          ? "bg-amber-400"
+                          : "bg-rose-400"
+                      }`}
+                      style={{ width: `${item.pct}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <div className="text-xs text-slate-400">Live Price</div>
@@ -494,7 +573,7 @@ export default function TokenSafetyPanel() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={copySafetyReport}
@@ -502,11 +581,11 @@ export default function TokenSafetyPanel() {
               >
                 {copiedState === "report" ? (
                   <>
-                    <Check className="h-3.5 w-3.5" /> Copied Report
+                    <Check className="h-3.5 w-3.5" /> Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3.5 w-3.5" /> Copy Report
+                    <Copy className="h-3.5 w-3.5" /> Copy
                   </>
                 )}
               </button>
@@ -517,13 +596,20 @@ export default function TokenSafetyPanel() {
               >
                 {copiedState === "link" ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-emerald-400" /> Link Copied
+                    <Check className="h-3.5 w-3.5 text-emerald-400" /> Copied
                   </>
                 ) : (
                   <>
-                    <Share2 className="h-3.5 w-3.5" /> Share Link
+                    <Share2 className="h-3.5 w-3.5" /> Share
                   </>
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={downloadSafetyReport}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 py-2 text-xs font-medium text-slate-300 transition hover:border-emerald-500/40 hover:text-white"
+              >
+                <Download className="h-3.5 w-3.5" /> Export .txt
               </button>
             </div>
 
