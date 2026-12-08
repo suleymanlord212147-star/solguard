@@ -74,7 +74,7 @@ export default function HomePage() {
 
       {/* Top Navbar */}
       <header className="border-b border-slate-800/80 bg-[#0a101d]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4 px-4 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20">
               <ShieldCheck className="h-6 w-6" />
@@ -155,7 +155,7 @@ export default function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 py-8">
+      <main className="mx-auto max-w-[1680px] px-4 py-8">
         {/* Beginner-friendly 3-step quick guide */}
         <div className="mb-6 grid gap-3 sm:grid-cols-3">
           <button
@@ -220,7 +220,7 @@ export default function HomePage() {
 
       {/* Attribution Footer per CoinGecko Brand Guidelines */}
       <footer className="mt-12 border-t border-slate-800/80 bg-[#0a101d]/70 py-6">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-slate-400 sm:flex-row">
+        <div className="mx-auto flex max-w-[1680px] flex-col items-center justify-between gap-3 px-4 text-xs text-slate-400 sm:flex-row">
           <p>
             SolGuard — Read-only educational safety & analytics tool for everyday Solana users. Not financial advice.
           </p>
