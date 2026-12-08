@@ -14,8 +14,10 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  Star,
   XCircle,
 } from "lucide-react";
+import RiskRadarSvg from "@/components/RiskRadarSvg";
 
 interface TokenPreset {
   symbol: string;
@@ -129,7 +131,51 @@ export default function TokenSafetyPanel() {
       change24h: number | null;
     }>
   >([]);
-  const [copiedState, setCopiedState] = useState<"link" | "report" | null>(null);
+  const [copiedState, setCopiedState] = useState<"link" | "report" | "badge" | null>(null);
+  const [tradeSizeUsd, setTradeSizeUsd] = useState<number>(1000);
+  const [watchlist, setWatchlist] = useState<Array<{ mint: string; symbol: string; score: number }>>([]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem("solguard_watchlist_v1");
+      if (saved) setWatchlist(JSON.parse(saved));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  function toggleWatchlist() {
+    if (!data) return;
+    const symbol = data.market?.symbol || data.mint.slice(0, 4);
+    setWatchlist((prev) => {
+      const exists = prev.some((w) => w.mint === data.mint);
+      const next = exists
+        ? prev.filter((w) => w.mint !== data.mint)
+        : [{ mint: data.mint, symbol, score: data.safety.score }, ...prev].slice(0, 8);
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem("solguard_watchlist_v1", JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return next;
+    });
+  }
+
+  function copySecurityBadge() {
+    if (!data || typeof window === "undefined") return;
+    const symbol = data.market?.symbol || "SPL";
+    const color =
+      data.safety.riskLevel === "low" ? "10b981" : data.safety.riskLevel === "caution" ? "f59e0b" : "f43f5e";
+    const md = `[![SolGuard ${symbol} Safety ${data.safety.score}/100](https://img.shields.io/badge/SolGuard_${encodeURIComponent(
+      symbol
+    )}-${data.safety.score}%2F100-${color})](https://solguard-five.vercel.app/?tab=token&mint=${data.mint})`;
+    navigator.clipboard.writeText(md);
+    setCopiedState("badge");
+    setTimeout(() => setCopiedState(null), 2000);
+  }
 
   function resolveMintInput(raw: string): string {
     const clean = raw.trim();
@@ -526,6 +572,113 @@ export default function TokenSafetyPanel() {
               ))}
             </div>
 
+            {/* 5-Axis Risk Radar */}
+            <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
+              <div className="mb-1 flex items-center justify-between text-[11px]">
+                <span className="font-semibold uppercase tracking-wider text-slate-400">
+                  5-Axis Safety Radar
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleWatchlist}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${
+                    watchlist.some((w) => w.mint === data.mint)
+                      ? "border-amber-400/50 bg-amber-500/15 text-amber-300"
+                      : "border-slate-700 bg-slate-900 text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Star className="h-2.5 w-2.5" />
+                  {watchlist.some((w) => w.mint === data.mint) ? "Saved" : "Watch"}
+                </button>
+              </div>
+              <RiskRadarSvg
+                axes={[
+                  {
+                    label: "Authority",
+                    value: (data.onchain.mintAuthority ? 0 : 50) + (data.onchain.freezeAuthority ? 0 : 50),
+                  },
+                  {
+                    label: "Liquidity",
+                    value: Math.min(100, Math.round(((data.market?.reserveUsd || 0) / 500_000) * 100)),
+                  },
+                  {
+                    label: "Volume",
+                    value: Math.min(100, Math.round(((data.market?.volume24hUsd || 0) / 1_000_000) * 100)),
+                  },
+                  {
+                    label: "Stability",
+                    value: Math.max(
+                      15,
+                      Math.min(100, Math.round(100 - Math.abs(data.market?.priceChange24h || 0) * 1.5))
+                    ),
+                  },
+                  {
+                    label: "Overall",
+                    value: data.safety.score,
+                  },
+                ]}
+              />
+            </div>
+
+            {/* Trade Impact Guard */}
+            <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px]">
+                <span className="font-semibold uppercase tracking-wider text-slate-400">
+                  Trade Impact Guard
+                </span>
+                <div className="flex gap-1">
+                  {[500, 5000, 50000].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setTradeSizeUsd(amt)}
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition ${
+                        tradeSizeUsd === amt
+                          ? "bg-emerald-500 text-slate-950"
+                          : "bg-slate-800 text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      ${amt >= 1000 ? `${amt / 1000}K` : amt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {(() => {
+                const liq = data.market?.reserveUsd || 0;
+                const impactPct = liq > 0 ? Math.min(99.9, (tradeSizeUsd / (liq + tradeSizeUsd)) * 100) : 100;
+                const impactColor =
+                  impactPct < 1 ? "text-emerald-300" : impactPct < 5 ? "text-amber-300" : "text-rose-300";
+                return (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">
+                      Est. slippage for ${tradeSizeUsd.toLocaleString("en-US")} buy:
+                    </span>
+                    <span className={`font-mono font-bold ${impactColor}`}>
+                      {liq > 0 ? `~${impactPct.toFixed(2)}%` : "No DEX Liq"}
+                    </span>
+                  </div>
+                );
+              })()}
+            </div>
+
+            {watchlist.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-800/80 bg-slate-950/50 p-2.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                  Watchlist:
+                </span>
+                {watchlist.map((w) => (
+                  <button
+                    key={w.mint}
+                    type="button"
+                    onClick={() => runCheck(w.mint, true, w.symbol)}
+                    className="rounded-md border border-slate-700 bg-slate-900 px-2 py-0.5 text-[11px] text-slate-200 hover:border-amber-400/50"
+                  >
+                    {w.symbol} ({w.score})
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
                 <div className="text-xs text-slate-400">Live Price</div>
@@ -573,7 +726,7 @@ export default function TokenSafetyPanel() {
               </div>
             )}
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button
                 type="button"
                 onClick={copySafetyReport}
@@ -610,6 +763,21 @@ export default function TokenSafetyPanel() {
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 py-2 text-xs font-medium text-slate-300 transition hover:border-emerald-500/40 hover:text-white"
               >
                 <Download className="h-3.5 w-3.5" /> Export .txt
+              </button>
+              <button
+                type="button"
+                onClick={copySecurityBadge}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 py-2 text-xs font-medium text-slate-300 transition hover:border-emerald-500/40 hover:text-white"
+              >
+                {copiedState === "badge" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-400" /> Badge
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" /> Badge
+                  </>
+                )}
               </button>
             </div>
 
