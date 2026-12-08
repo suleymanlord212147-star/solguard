@@ -89,7 +89,10 @@ export default function CompareTokensPanel() {
 
   return (
     <div className="animate-fade-up space-y-6">
-      <div className="glass-panel rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur">
+      <div
+        id="tour-target-compare"
+        className="glass-panel rounded-2xl border border-slate-800 bg-slate-900/75 p-5 backdrop-blur"
+      >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-semibold text-white">Head-to-Head Token Safety Compare</h2>

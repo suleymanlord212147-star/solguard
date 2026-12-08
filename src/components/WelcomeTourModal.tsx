@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowRight, HelpCircle, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, HelpCircle, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 
 const STORAGE_KEY = "solguard_tour_seen_v3";
 
@@ -9,26 +9,34 @@ const STEPS = [
   {
     tab: "token" as const,
     targetId: "tour-target-token",
-    title: "Check Any Token Here",
+    title: "1. Token Safety, 5-Axis Radar & Slippage Guard",
     icon: ShieldCheck,
     accent: "text-emerald-400",
-    body: "Paste a Solana token address here—or click SOL, JUP, or Trending tokens—to get a 0–100 safety score and liquidity report.",
+    body: "Paste any Solana mint—or pick SOL, JUP, or Trending—to inspect Mint/Freeze authorities, the 5-Axis Safety Radar, Trade Impact Guard ($500–$50K slippage), Watchlist, and Export .txt / Security Badge.",
+  },
+  {
+    tab: "compare" as const,
+    targetId: "tour-target-compare",
+    title: "2. Head-to-Head Token Compare",
+    icon: ArrowLeftRight,
+    accent: "text-cyan-400",
+    body: "Compare two Solana tokens side-by-side in real time across safety scores, on-chain authorities, DEX liquidity, and 24h volume to spot the safer pick.",
   },
   {
     tab: "wallet" as const,
     targetId: "tour-target-wallet",
-    title: "Scan Your Wallet Safely",
+    title: "3. Read-Only Wallet Health & Spam Check",
     icon: Wallet,
     accent: "text-teal-400",
-    body: "Paste any Solana address here (or click Connect Phantom) to view your USD balance and isolate spam/dust tokens—zero signing needed.",
+    body: "Paste any Solana address (or Connect Phantom) to view verified USD balances and isolate unpriced airdrop spam/dust tokens—zero signing needed.",
   },
   {
     tab: "dca" as const,
     targetId: "tour-target-dca",
-    title: "Simulate Weekly Buys",
+    title: "4. Real-Data DCA Simulator",
     icon: TrendingUp,
     accent: "text-purple-400",
-    body: "Pick an asset, amount, and timeframe above, then click Simulate Strategy to test real historical CoinGecko returns.",
+    body: "Pick an asset, weekly amount, and timeframe, then click Simulate Strategy to backtest real historical CoinGecko returns and jump to SolPulse or GeckoScout.",
   },
 ];
 
@@ -45,7 +53,7 @@ export function TourTriggerButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 transition hover:border-emerald-500/40 hover:text-white"
-      title="Open 3-step spotlight walkthrough"
+      title="Open 4-step spotlight walkthrough"
     >
       <HelpCircle className="h-3.5 w-3.5 text-emerald-400" /> Guide
     </button>
@@ -61,7 +69,7 @@ export default function WelcomeTourModal({
   open: boolean;
   step: number;
   onClose: () => void;
-  onStepChange: (nextStep: number, tab: "token" | "wallet" | "dca") => void;
+  onStepChange: (nextStep: number, tab: "token" | "compare" | "wallet" | "dca") => void;
 }) {
   const [rect, setRect] = useState<TargetRect | null>(null);
 
